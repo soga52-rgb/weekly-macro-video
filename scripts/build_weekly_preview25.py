@@ -17,6 +17,31 @@ def period():
         raise ValueError('Use weekday endpoints within 90 days')
     return a,b
 
+def chart_history(start,series):
+    # Use the closest archived observation for each prior day. A same-day
+    # verified quote takes priority over historical points in later reports.
+    prices={a['asset_key']:{} for a in series}
+    units={a['asset_key']:a['unit'] for a in series}
+    for offset in range(46):
+        day=(start-timedelta(days=offset)).isoformat()
+        path=Path('daily/data/v24b')/(day+'.json')
+        if not path.is_file():
+            continue
+        bundle=json.loads(read(path))
+        q=bundle['quotes']
+        if q.get('status')!='complete' or q.get('date')!=day or bundle['date']!=day:
+            continue
+        for row in q['assets']:
+            k=row['code'].replace('/','')
+            if k not in prices or row['unit']!=units[k] or row['quote_date']!=day:
+                continue
+            for p in [*row.get('series',[]),dict(date=day,value=row['value'])]:
+                d,v=p['date'],p['value']
+                if d<=day and d<str(start) and date.fromisoformat(d).weekday()<5 and isinstance(v,(float,int)) and math.isfinite(v) and v>0:
+                    prices[k][d]=v
+    dates=sorted(set.intersection(*(set(p) for p in prices.values())))[-10:]
+    return {k:[dict(date=d,value=p[d]) for d in dates] for k,p in prices.items()}
+
 def prepare(a,b,tmp):
     days=[]
     quotes={}
@@ -145,7 +170,7 @@ if __name__=='__main__':
     run('01_generate_weekly_forest_summary')
     result=json.loads(read(tmp/'weekly_forest_summary.json'))
     report=dict(start=str(a),end=str(b),days=days,series=series,news=news,summary=result['forest_summary'],variables=result['macro_variables'],diagnosis=result['weekly_v35_diagnosis'])
-    (out/'report.json').write_text(dump(report))
+    (out/'report.json').write_text(dump(dict(report,chart_history=chart_history(a,series))))
     brief=dump({k:v for k,v in report.items() if k not in ['news','days']})
     media(out,brief)
     Path('v25/latest.json').write_text(dump(dict(start=str(a),end=str(b))))
