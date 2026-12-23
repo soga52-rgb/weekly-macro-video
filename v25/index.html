@@ -1,0 +1,130 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全球總經觀測站｜週趨勢分析 V2.5</title>
+<style>
+:root{color-scheme:light;--ink:#1b2734;--muted:#657078;--line:#dce5e1;--paper:#fffdf7;--red:#b34b43;--green:#28775a;--bg:#f5f7f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:17px;line-height:1.65}
+.shell{max-width:1060px;margin:auto;padding:36px 24px}.top,.toolbar,.audio-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.04em;line-height:1.2}h2{font-size:25px;line-height:1.3;margin-bottom:16px}h3{font-size:19px}p{overflow-wrap:anywhere}.eyebrow{font-size:12px;letter-spacing:.12em;font-weight:750;color:#597669;margin-bottom:7px}.sub,small,.muted,footer{color:var(--muted)}.sub{margin-top:9px}
+a{color:#286753;text-underline-offset:3px;overflow-wrap:anywhere}.pill,select{border:1px solid var(--line);border-radius:999px;background:white;color:#294c41;padding:9px 15px;font:inherit;text-decoration:none}.toolbar{justify-content:flex-end;margin:18px 0}.toolbar label{font-size:14px;color:var(--muted)}
+.panel{background:white;border:1px solid var(--line);border-radius:23px;padding:26px;margin:18px 0;box-shadow:0 7px 24px #19332a08;min-width:0}.cards,.analysis-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}.metric,.analysis-item{background:#f7f9f8;border:1px solid #e8eeeb;padding:17px;border-radius:15px;min-width:0}.metric strong{font-size:clamp(27px,5vw,40px);line-height:1.25;display:block;font-variant-numeric:tabular-nums}.metric .trend{font-weight:750}.up{color:var(--red)}.down{color:var(--green)}.neutral{color:var(--muted)}.metric p,.analysis-item p{margin-top:8px;font-size:15px}
+.audio-row audio{width:min(100%,340px)}details{margin-top:14px}summary{cursor:pointer;font-weight:700}details p{white-space:pre-wrap;margin:12px 0}
+.sketch{background:var(--paper);border:1px solid #dedbd1;border-radius:16px;padding:24px;position:relative;color:#28342e}.sketch-title{text-align:center;font-size:clamp(22px,4vw,32px);font-weight:850;line-height:1.35}.sketch-sub{text-align:center;font-size:14px;color:#68756b;margin:7px 0 20px}
+.sketch-flow{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr) 32px minmax(0,1fr);align-items:center;gap:8px}.sketch-node{border:2px solid #3c4940;border-radius:13px 18px 12px 16px;padding:13px 10px;min-height:138px;display:flex;flex-direction:column;justify-content:center;text-align:center;box-shadow:3px 4px 0 #394f3820;overflow-wrap:anywhere}.sketch-node:nth-of-type(1){background:#fff0ce;transform:rotate(-.6deg)}.sketch-node:nth-of-type(3){background:#e8f0d9;transform:rotate(.4deg)}.sketch-node:nth-of-type(5){background:#dfebf4;transform:rotate(-.3deg)}.sketch-icon{width:40px;height:40px;margin:0 auto 3px;stroke:#39483e;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;fill:none}.sketch-node b{font-size:18px}.sketch-node strong{font-size:23px}.sketch-arrow{font-size:30px;text-align:center;color:#596658}.sketch-caption{text-align:center;font-size:13px;margin:12px 0;color:#68756b}
+.sketch-checks{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:16px}.sketch-chip{border:1.5px solid #536054;border-radius:9px 13px 11px 8px;background:#f9f4e3;padding:9px 14px;font-weight:700;text-align:center}.sketch-watch{margin:16px auto 0;max-width:100%;text-align:center;border-top:1px dashed #b0b7aa;padding-top:12px;font-size:14px;color:#58635b}
+.list{padding-left:1.35em;margin:8px 0}.list li{margin-bottom:8px}.quote{border-left:4px solid #a7c6b2;padding:5px 0 5px 15px;margin:16px 0}.news{display:grid;gap:12px}.news article{border-bottom:1px solid var(--line);padding-bottom:12px}.news article:last-child{border:0}footer{font-size:13px;padding:18px 0}#status{font-size:15px;color:var(--muted)}.error{color:#96362d!important}
+@media(max-width:660px){.shell{padding:22px 13px}.panel{padding:17px;border-radius:18px}.toolbar{justify-content:space-between}.sketch{padding:15px}.sketch-flow{grid-template-columns:1fr;gap:3px}.sketch-node{min-height:0;display:grid;grid-template-columns:42px 1fr;align-items:center;column-gap:9px;text-align:left;padding:10px 13px}.sketch-icon{grid-row:span 2;margin:0}.sketch-node strong{font-size:22px}.sketch-arrow{transform:rotate(90deg);line-height:1}.audio-row audio{width:100%}h2{font-size:22px}}
+
+/* V2.1 — original market quotes and interactive trading observations */
+.market-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.market-cards .metric{padding:15px 12px}
+.market-cards .metric>span:first-child{display:block;font-size:14px;min-height:2.8em;line-height:1.4}
+.quote-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px}
+.market-cards .metric strong{font-size:clamp(25px,3.3vw,34px);white-space:nowrap}
+.quote-value small{font-size:11px}.market-cards .trend{font-size:14px}
+.quote-chart{margin-top:10px}.quote-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.quote-hit{fill:transparent;pointer-events:all}.quote-dot{fill:currentColor;stroke:white;stroke-width:.8;pointer-events:none}
+.quote-point{cursor:pointer;touch-action:manipulation}.quote-point.selected .quote-dot,.quote-point:focus .quote-dot{r:4.6;stroke-width:1.5}.quote-point:focus-visible{outline:2px solid #608f7b}
+.quote-chart .quote-point-readout{margin:4px 0 8px;color:var(--ink);font-size:11px;min-height:2.7em;font-variant-numeric:tabular-nums}
+.quote-source{display:block;font-size:11px;line-height:1.5;overflow-wrap:anywhere}.chart-unavailable{color:var(--muted);font-size:12px;min-height:48px}
+.quote-missing{background:#f8f9f8;color:var(--muted)}.quote-missing strong{color:#a0aaa5}.quote-note{font-size:13px;color:var(--muted);margin-top:12px}
+@media(max-width:900px){.market-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:400px){.market-cards{grid-template-columns:1fr}.market-cards .metric>span:first-child{min-height:0}}
+
+.generated-visual{display:block;max-width:100%;height:auto;border-radius:14px;margin:8px auto}.panel [hidden]{display:none!important}
+
+/* V2.3: preserve quote cards and emphasize reading hierarchy */
+.version-links{display:flex;flex-wrap:wrap;gap:8px}.version-links .pill{font-size:13px;padding:7px 12px}.refined .mainline{margin:16px 0 20px;padding:20px 24px;border-radius:20px;background:#e9f0eb;border:1px solid #d2e1d6}.refined .mainline p{font-size:clamp(18px,2.3vw,23px);font-weight:700;line-height:1.6;color:#263e34}.refined .analysis-details summary{color:#285849;padding:10px 0}.refined .analysis-details .analysis-grid{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}.refined .generated-visual{width:100%;max-width:900px}.refined .panel details summary:focus-visible,.version-links a:focus-visible{outline:2px solid #608f7b;outline-offset:4px}.refined #status{line-height:1.5;overflow-wrap:anywhere}@media(max-width:660px){.refined .mainline{padding:16px}.version-links{gap:6px}.version-links .pill{font-size:12px;padding:6px 10px}.refined .generated-visual{border-radius:9px}}
+
+/* V2.4a.1: source date and publication time are distinct. */
+.freshness{margin:10px 0;padding:11px 15px;border:1px solid var(--line);border-radius:12px;background:#f8faf9;color:var(--muted);font-size:14px;line-height:1.55;overflow-wrap:anywhere}.freshness.stale{background:#fff8e9;border-color:#ead7ae;color:#805823}.freshness[hidden]{display:none}
+
+
+.version-links{align-items:center}.current{color:white;background:#295c4e}
+.period{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:22px 0 14px}.period strong{font-size:21px;letter-spacing:.01em}
+.start{font-size:14px;color:#56695f;margin:6px 0 1px}.quote-card{font-variant-numeric:tabular-nums}
+.day{display:grid;grid-template-columns:66px 1fr;gap:16px;border-top:1px solid var(--line);padding:14px 0}.day b{color:#236452}
+.note{color:#566960;font-size:14px;margin-top:12px}.analysis-item h3{color:#265e4a}.quote-card .quote-point-readout{font-size:13px;min-height:1.7em}
+.panel li+li{margin-top:10px}audio{max-width:100%}details p{margin:12px 0}.mini{font-size:13px;color:#526960}
+@media(max-width:550px){.period{gap:4px}.period strong{font-size:18px}.day{grid-template-columns:1fr;gap:3px}.panel h2{font-size:22px}.market-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.market-cards .metric{padding:12px 9px}.market-cards .metric strong{font-size:clamp(19px,5.4vw,26px)}.market-cards .metric>span:first-child{font-size:13px;min-height:2.85em}.metric .quote-point-readout{font-size:12px}.start{font-size:12px}.quote-value{gap:2px}.audio-row audio{width:100%}}
+@media(max-width:350px){.market-cards{grid-template-columns:1fr}}
+</style>
+<body class="refined"><main class="shell"><header class="top"><div><div class="eyebrow">WEEKLY MACRO DASHBOARD · V2.5 測試版</div><h1>全球總經觀測站</h1></div>
+<nav class="version-links"><a class="pill" href="https://soga52-rgb.github.io/macro-dashboard-github-pages/v2/?ai=v2.3">每日觀測</a><span class="pill current">週趨勢分析</span><a class="pill" href="../app.html">舊版週報</a></nav></header>
+<div id="report" aria-live="off">正在讀取期間報告…</div></main>
+<script>
+function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+// Display precision only; keep source values and chart calculations untouched.
+function quoteDigits(code){
+ return ["US10Y","DXY","USD/TWD","USD/JPY"].includes(code)?3:2;
+}
+function quoteFormat(value,code,signed=false){
+ if(!Number.isFinite(value))return "—";
+ const digits=quoteDigits(code);
+ const magnitude=Math.abs(value).toFixed(digits);
+ const sign=Number(magnitude)===0?"":value<0?"-":signed?"+":"";
+ return sign+Number(magnitude).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits});
+}
+
+function renderSpark(asset){
+ const s=Array.isArray(asset.series)?asset.series:[];
+ if(s.length<2||s.some(p=>!Number.isFinite(p.value)))return '<p class="chart-unavailable">走勢資料未提供</p>';
+ const lo=Math.min(...s.map(p=>p.value)),hi=Math.max(...s.map(p=>p.value));
+ const coords=s.map((p,i)=>({x:10+220*i/(s.length-1),y:hi===lo?34:10+48*(hi-p.value)/(hi-lo)}));
+ const label=p=>p.date+" ｜ "+quoteFormat(p.value,asset.code)+(asset.unit?" "+asset.unit:"");
+ const points=coords.map(p=>p.x.toFixed(2)+","+p.y.toFixed(2)).join(" ");
+ const dots=coords.map((p,i)=>'<g class="quote-point'+(i===coords.length-1?' selected':'')+'" tabindex="0" role="button" aria-label="'+esc(label(s[i]))+'" data-label="'+esc(label(s[i]))+'"><circle class="quote-hit" cx="'+p.x+'" cy="'+p.y+'" r="10"/><circle class="quote-dot" cx="'+p.x+'" cy="'+p.y+'" r="2.8"/></g>').join("");
+ return '<div class="quote-chart"><svg viewBox="0 0 240 68" aria-label="'+esc(asset.name)+' 近 '+s.length+' 筆行情"><polyline points="'+points+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+dots+'</svg><p class="quote-point-readout" aria-live="polite">'+esc(label(s.at(-1)))+'</p></div>';
+}
+
+function bindMarketCharts(host){
+ for(const chart of host.querySelectorAll(".quote-chart")){
+  const points=chart.querySelectorAll(".quote-point"),readout=chart.querySelector(".quote-point-readout");
+  for(const point of points){
+   const select=()=>{for(const p of points)p.classList.remove("selected");point.classList.add("selected");readout.textContent=point.dataset.label};
+   point.addEventListener("pointerenter",select);point.addEventListener("focus",select);point.addEventListener("click",select);
+   point.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select()}});
+  }
+ }
+}
+
+
+const root=document.querySelector('#report')
+const labels={US10Y:'美國 10 年期公債殖利率',DXY:'美元指數',USDTWD:'美元／台幣',USDJPY:'美元／日圓',USDKRW:'美元／韓元',Gold:'黃金',WTI:'西德州原油',Brent:'布蘭特原油'}
+function card(a){
+ const k=a.asset_key,code=k.replace(/^USD/,'USD/'),p=a.points,x=p[0].value,y=p.at(-1).value,bp=k==='US10Y'
+ const delta=bp?(y-x)*100:(y/x-1)*100,cls=delta>0?'up':delta<0?'down':'neutral'
+ const value=n=>quoteFormat(n,code)+(bp?'%':'')
+ return `<div class="metric quote-card"><span>${labels[k]} · ${code}</span><div class="quote-value"><strong>${value(y)}</strong><small>${bp?'':esc(a.unit)}</small></div><div class="start">期初 ${value(x)}</div><span class="trend ${cls}">${delta>0?'+':''}${delta.toFixed(bp?1:2)}${bp?' bp':'%'}</span><div class="${cls}">${renderSpark({name:labels[k],code,series:p,unit:a.unit})}</div></div>`
+}
+async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();return r.json()}
+const list=a=>'<ul class="list">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'
+const date=x=>x.slice(5).replace('-','/')
+async function load(){
+ const key=new URLSearchParams(location.search).get('period')
+ const meta=key?null:await json('latest.json')
+ const range=key||meta.start+'_'+meta.end
+ if(!/^\d{4}-\d\d-\d\d_\d{4}-\d\d-\d\d$/.test(range))throw Error()
+ const r=await json(range+'/report.json'),d=r.diagnosis
+ if(range!==r.start+'_'+r.end||r.series.length!==8||r.series.some(a=>a.points.map(p=>p.date).join()!=r.days.map(p=>p.date).join()))throw Error()
+ const vars=[['inflation','通膨預期'],['rate','利率定價'],['dollar_fx','美元走向'],['energy','能源價格'],['asia_fx','亞洲匯率'],['gold','黃金驗證']]
+ const news=r.news.slice().sort((a,b)=>a.published_at.localeCompare(b.published_at)).map(n=>`<li><small>${esc(n.published_at.slice(0,10))} UTC　${esc(n.source)}</small><br>${/^https:\/\//.test(n.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(n.url)+'">'+esc(n.title)+'</a>':esc(n.title)}</li>`).join('')
+ root.innerHTML=`
+ <div class="period"><strong>${r.start.replaceAll('-','/')} – ${r.end.replaceAll('-','/')}</strong><span class="mini">${r.days.length} 個交易日 · 八項行情同日核對</span><a class="mini" href="?period=${range}">本期固定連結</a><a class="mini" href="./">最近一期</a></div>
+ <section class="mainline"><div class="eyebrow">本期市場主線</div><p>${esc(r.summary.one_sentence_verdict)}</p></section>
+ <section class="panel"><div class="eyebrow">01 · MARKET SNAPSHOT</div><h2>市場行情與走勢</h2>
+ <div class="cards market-cards">${r.series.map(card).join('')}</div>
+ <p class="note">大字為 ${date(r.end)} 期末值，變動以 ${date(r.start)} 為基準。點選線上的圓點可查逐日數值。紅升綠降，美元兌亞幣報價下跌代表亞幣升值。1 bp 為 0.01 個百分點。</p></section>
+ <section class="panel"><div class="audio-row"><div><div class="eyebrow">02 · AI PRESENTER</div><h2 style="margin:0">本期語音導讀</h2></div><audio controls preload="metadata" src="${range}/guide.mp3"></audio></div><details id="script"><summary>閱讀導讀逐字稿</summary><p></p></details></section>
+ <section class="panel"><div class="eyebrow">03 · VISUAL MARKET NOTE</div><h2>本期市場傳導圖解</h2><a href="${range}/map.png" target="_blank" rel="noopener"><img class="generated-visual" src="${range}/map.png" alt="本期市場傳導圖解，點選放大"></a><p class="note">圖解由 AI 生成，部分匯率為概數。精確報價請以第一區為準。</p></section>
+ <section class="panel"><div class="eyebrow">04 · MACRO PRICING LOGIC</div><h2>市場主線如何演變？</h2>
+ ${r.days.map(x=>'<div class="day"><b>'+date(x.date)+'</b><p>'+esc(x.note)+'</p></div>').join('')}
+ <details class="analysis-details"><summary>展開六項期間分析</summary><div class="analysis-grid">${vars.map(([k,name])=>'<div class="analysis-item"><h3>'+name+'</h3><p>'+esc(r.variables[k+'_view'])+'</p></div>').join('')}</div></details></section>
+ <section class="panel"><div class="eyebrow">05 · MARKET WATCH</div><h2>市場矛盾與後續觀察</h2><p class="quote">${esc(d.divergence_signal)}</p><h3 style="margin-top:18px">下一步看什麼？</h3>${list([].concat(d.next_period_watch).slice(0,4))}</section>
+ <section class="panel"><div class="eyebrow">06 · NEWS EVIDENCE</div><h2>期間新聞與資料來源</h2>${news?'<details><summary>展開新聞來源（'+r.news.length+' 則）</summary><ul class="list">'+news+'</ul></details>':'<p>本期無可核對日期的新聞連結。</p>'}
+ <p class="note">行情取自 V2.4b 各日已驗證報告，略過週末。新聞按 UTC 發稿日期排列，含週末。V3.5 診斷與 Argon 解讀呈現可能的傳導關係。單日摘要保留當日觀點。</p></section>`
+ bindMarketCharts(root)
+ const script=document.querySelector('#script')
+ script.addEventListener('toggle',async()=>{if(script.open&&!script.querySelector('p').textContent){const res=await fetch(range+'/script.txt');script.querySelector('p').textContent=res.ok?await res.text():'逐字稿暫時無法讀取'}})
+}
+load().catch(()=>root.innerHTML='<p class="freshness stale">無法載入指定期間。請回到<a href="./">最新週報</a>或稍後再試。</p>')
+</script></body></html>
