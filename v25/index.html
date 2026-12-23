@@ -47,6 +47,21 @@ a{color:#286753;text-underline-offset:3px;overflow-wrap:anywhere}.pill,select{bo
 .panel li+li{margin-top:10px}audio{max-width:100%}details p{margin:12px 0}.mini{font-size:13px;color:#526960}
 @media(max-width:550px){.period{gap:4px}.period strong{font-size:18px}.day{grid-template-columns:1fr;gap:3px}.panel h2{font-size:22px}.market-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.market-cards .metric{padding:12px 9px}.market-cards .metric strong{font-size:clamp(19px,5.4vw,26px)}.market-cards .metric>span:first-child{font-size:13px;min-height:2.85em}.metric .quote-point-readout{font-size:12px}.start{font-size:12px}.quote-value{gap:2px}.audio-row audio{width:100%}}
 @media(max-width:350px){.market-cards{grid-template-columns:1fr}}
+ .market-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.market-cards .metric{background:white;border-top:3px solid #c5d8cf;padding:18px 20px}
+.market-cards .metric>span:first-child{min-height:0;font-weight:700;color:#304838}
+.market-cards .quote-value{margin:10px 0 0;gap:4px 12px}
+.market-cards .trend{font-size:16px;font-weight:650}
+.quote-chart svg{max-height:123px}
+.quote-point.prior{color:#8897a4}
+.quote-point .quote-dot{stroke:currentColor;fill:white;stroke-width:1.6}
+.quote-point.selected .quote-dot{fill:currentColor;stroke:white}
+.quote-point.base .quote-dot{r:4.3;stroke-width:2}
+.quote-chart .quote-point-readout{margin:0;text-align:center;color:#374b58}
+.legend{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px;margin:0 0 16px}
+.legend span:before{content:"";display:inline-block;width:25px;border-top:3px solid #93a2ae;vertical-align:middle;margin-right:7px}
+.legend span:last-child:before{border:0;height:3px;background:linear-gradient(90deg,var(--red) 50%,var(--green) 50%)}
+@media(max-width:700px){.market-cards{grid-template-columns:1fr;gap:12px}.market-cards .metric{padding:14px}.market-cards .metric strong{font-size:29px}.market-cards .metric>span:first-child{font-size:15px}.market-cards .trend{font-size:14px}}
 </style>
 <body class="refined"><main class="shell"><header class="top"><div><div class="eyebrow">WEEKLY MACRO DASHBOARD · V2.5 測試版</div><h1>全球總經觀測站</h1></div>
 <nav class="version-links"><a class="pill" href="https://soga52-rgb.github.io/macro-dashboard-github-pages/v2/?ai=v2.3">每日觀測</a><span class="pill current">週趨勢分析</span><a class="pill" href="../app.html">舊版週報</a></nav></header>
@@ -71,9 +86,10 @@ function renderSpark(asset){
  const lo=Math.min(...s.map(p=>p.value)),hi=Math.max(...s.map(p=>p.value));
  const coords=s.map((p,i)=>({x:10+220*i/(s.length-1),y:hi===lo?34:10+48*(hi-p.value)/(hi-lo)}));
  const label=p=>p.date+" ｜ "+quoteFormat(p.value,asset.code)+(asset.unit?" "+asset.unit:"");
- const points=coords.map(p=>p.x.toFixed(2)+","+p.y.toFixed(2)).join(" ");
- const dots=coords.map((p,i)=>'<g class="quote-point'+(i===coords.length-1?' selected':'')+'" tabindex="0" role="button" aria-label="'+esc(label(s[i]))+'" data-label="'+esc(label(s[i]))+'"><circle class="quote-hit" cx="'+p.x+'" cy="'+p.y+'" r="10"/><circle class="quote-dot" cx="'+p.x+'" cy="'+p.y+'" r="2.8"/></g>').join("");
- return '<div class="quote-chart"><svg viewBox="0 0 240 68" aria-label="'+esc(asset.name)+' 近 '+s.length+' 筆行情"><polyline points="'+points+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+dots+'</svg><p class="quote-point-readout" aria-live="polite">'+esc(label(s.at(-1)))+'</p></div>';
+ const at=asset.offset;
+ const points=coords.map(p=>p.x.toFixed(2)+","+p.y.toFixed(2));
+ const dots=coords.map((p,i)=>'<g class="quote-point'+(i<at?' prior':i===at?' base':'')+(i===coords.length-1?' selected':'')+'" tabindex="0" role="button" aria-label="'+esc(label(s[i]))+'" data-label="'+esc(label(s[i]))+'"><circle class="quote-hit" cx="'+p.x+'" cy="'+p.y+'" r="8"/><circle class="quote-dot" cx="'+p.x+'" cy="'+p.y+'" r="2.8"/></g>').join("");
+ return '<div class="quote-chart"><svg viewBox="0 0 240 68" aria-label="'+esc(asset.name)+' 近 '+s.length+' 筆行情">'+(at?'<polyline points="'+points.slice(0,at+1).join(' ')+'" fill="none" stroke="#93a2ae" stroke-width="2" vector-effect="non-scaling-stroke"/>':'')+'<polyline points="'+points.slice(at).join(' ')+'"  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+dots+'</svg><p class="quote-point-readout" aria-live="polite">'+esc(label(s.at(-1)))+'</p></div>';
 }
 
 function bindMarketCharts(host){
@@ -90,11 +106,11 @@ function bindMarketCharts(host){
 
 const root=document.querySelector('#report')
 const labels={US10Y:'美國 10 年期公債殖利率',DXY:'美元指數',USDTWD:'美元／台幣',USDJPY:'美元／日圓',USDKRW:'美元／韓元',Gold:'黃金',WTI:'西德州原油',Brent:'布蘭特原油'}
-function card(a){
+function card(a,history){
  const k=a.asset_key,code=k.replace(/^USD/,'USD/'),p=a.points,x=p[0].value,y=p.at(-1).value,bp=k==='US10Y'
  const delta=bp?(y-x)*100:(y/x-1)*100,cls=delta>0?'up':delta<0?'down':'neutral'
  const value=n=>quoteFormat(n,code)+(bp?'%':'')
- return `<div class="metric quote-card"><span>${labels[k]} · ${code}</span><div class="quote-value"><strong>${value(y)}</strong><small>${bp?'':esc(a.unit)}</small></div><div class="start">期初 ${value(x)}</div><span class="trend ${cls}">${delta>0?'+':''}${delta.toFixed(bp?1:2)}${bp?' bp':'%'}</span><div class="${cls}">${renderSpark({name:labels[k],code,series:p,unit:a.unit})}</div></div>`
+ return `<div class="metric quote-card"><span>${labels[k]} · ${code}</span><div class="quote-value"><strong>${value(y)}</strong><span class="trend ${cls}">${bp?'':quoteFormat(y-x,code,true)+' ｜ '}${delta>0?'+':''}${delta.toFixed(bp?1:2)}${bp?' bp':'%'}</span></div><div class="start">${date(p[0].date)} 期初 ${value(x)}　→　${date(p.at(-1).date)} 期末${bp||!a.unit?'':' · '+esc(a.unit)}</div><div class="${cls}">${renderSpark({name:labels[k],code,series:history.concat(p),offset:history.length,unit:a.unit})}</div></div>`
 }
 async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();return r.json()}
 const list=a=>'<ul class="list">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'
@@ -106,14 +122,18 @@ async function load(){
  if(!/^\d{4}-\d\d-\d\d_\d{4}-\d\d-\d\d$/.test(range))throw Error()
  const r=await json(range+'/report.json'),d=r.diagnosis
  if(range!==r.start+'_'+r.end||r.series.length!==8||r.series.some(a=>a.points.map(p=>p.date).join()!=r.days.map(p=>p.date).join()))throw Error()
+ const history=r.chart_history||{}
+ const prev=history.US10Y||[]
+ if(prev.length>10||prev.some((p,i)=>p.date>=r.start||(i&&prev[i-1].date>=p.date))||r.series.some(a=>prev.length!==(history[a.asset_key]||[]).length||prev.some((p,i)=>history[a.asset_key][i].date!==p.date)))throw Error()
  const vars=[['inflation','通膨預期'],['rate','利率定價'],['dollar_fx','美元走向'],['energy','能源價格'],['asia_fx','亞洲匯率'],['gold','黃金驗證']]
  const news=r.news.slice().sort((a,b)=>a.published_at.localeCompare(b.published_at)).map(n=>`<li><small>${esc(n.published_at.slice(0,10))} UTC　${esc(n.source)}</small><br>${/^https:\/\//.test(n.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(n.url)+'">'+esc(n.title)+'</a>':esc(n.title)}</li>`).join('')
  root.innerHTML=`
  <div class="period"><strong>${r.start.replaceAll('-','/')} – ${r.end.replaceAll('-','/')}</strong><span class="mini">${r.days.length} 個交易日 · 八項行情同日核對</span><a class="mini" href="?period=${range}">本期固定連結</a><a class="mini" href="./">最近一期</a></div>
  <section class="mainline"><div class="eyebrow">本期市場主線</div><p>${esc(r.summary.one_sentence_verdict)}</p></section>
  <section class="panel"><div class="eyebrow">01 · MARKET SNAPSHOT</div><h2>市場行情與走勢</h2>
- <div class="cards market-cards">${r.series.map(card).join('')}</div>
- <p class="note">大字為 ${date(r.end)} 期末值，變動以 ${date(r.start)} 為基準。點選線上的圓點可查逐日數值。紅升綠降，美元兌亞幣報價下跌代表亞幣升值。1 bp 為 0.01 個百分點。</p></section>
+ <div class="legend">${prev.length?'<span>前期參考 '+date(prev[0].date)+'–'+date(prev.at(-1).date)+'（'+prev.length+' 日）</span>':''}<span>漲跌計算 ${date(r.start)}–${date(r.end)}（${r.days.length} 日）</span></div>
+ <div class="cards market-cards">${r.series.map(a=>card(a,history[a.asset_key]||[])).join('')}</div>
+ <p class="note">灰線僅供參考，增減額與漲跌幅只計彩線區間。點選線上的圓點可查逐日數值。紅升綠降，美元兌亞幣報價下跌代表亞幣升值。1 bp 為 0.01 個百分點。</p></section>
  <section class="panel"><div class="audio-row"><div><div class="eyebrow">02 · AI PRESENTER</div><h2 style="margin:0">本期語音導讀</h2></div><audio controls preload="metadata" src="${range}/guide.mp3"></audio></div><details id="script"><summary>閱讀導讀逐字稿</summary><p></p></details></section>
  <section class="panel"><div class="eyebrow">03 · VISUAL MARKET NOTE</div><h2>本期市場傳導圖解</h2><a href="${range}/map.png" target="_blank" rel="noopener"><img class="generated-visual" src="${range}/map.png" alt="本期市場傳導圖解，點選放大"></a><p class="note">圖解由 AI 生成，部分匯率為概數。精確報價請以第一區為準。</p></section>
  <section class="panel"><div class="eyebrow">04 · MACRO PRICING LOGIC</div><h2>市場主線如何演變？</h2>
