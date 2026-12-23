@@ -1,0 +1,53 @@
+name: Build V2.5 weekly preview
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: 'First verified weekday (YYYY-MM-DD)'
+        required: true
+      end:
+        description: 'Last verified weekday (YYYY-MM-DD)'
+        required: true
+  push:
+    branches: [main]
+    paths: ['.github/weekly-preview.json']
+permissions:
+  contents: write
+concurrency:
+  group: v25-weekly-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: soga52-rgb/macro-dashboard-github-pages
+          path: daily
+          sparse-checkout: |
+            data/v24b
+            prompts
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pillow edge-tts mutagen
+      - name: Validate snapshots and build V35, Argon, diagram and narration
+        env:
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.8-flash
+          GEMINI_ANALYSIS_MODEL: gemini-4-argon
+          WEEKLY_NEWS_MAX_ITEMS: '30'
+        run: python scripts/build_weekly_preview25.py
+      - name: Publish only the preview
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f v25
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish V2.5 weekly comparison preview"
+          git push
