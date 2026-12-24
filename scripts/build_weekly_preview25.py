@@ -122,7 +122,7 @@ def media(out,brief):
         raw,_,_=image_bytes(img)
         (out/'map.png').write_bytes(raw)
     def voice():
-        prompt='用臺灣繁體中文寫一段自然的單人總經導讀，約 700 到 850 個中文字。只輸出可直接朗讀的純文字，不要標題、條列或標記。依比較期間與行情講述起點、過程、期末、分歧和下一個驗證訊號。以首末值算變化，殖利率用基點。匯率報價下跌代表當地貨幣升值。區分假說與已知事實，不要投資建議。'+brief
+        prompt='用臺灣繁體中文寫一段自然的單人總經導讀，約 700 到 850 個中文字。只輸出可直接朗讀的純文字，不要標題、條列或標記。依比較期間與行情講述起點、過程、期末、分歧和下一個驗證訊號。以首末值算變化，殖利率用基點。匯率報價下跌代表當地貨幣升值。若有重大經濟公告，先分清公布前與當日走勢，不要把全期漲跌歸因於單日數據。預期未核實就不比較。區分假說與已知事實，不要投資建議。'+brief
         response=interact('gemini-4-hydrogen',prompt,{'type':'text','mime_type':'text/plain'})
         script=''.join(x['text'] for x in blocks(response,'text')).strip()
         if len(script)<200:
@@ -239,6 +239,179 @@ index 是該筆 titles 從0起的索引。僅採用標題明示原因、資產�
         print('Event interpretation unavailable',type(exc).__name__)
     return events
 
+# Economic releases are selected by their US publication date, independently of prices.
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from html import unescape
+from fractions import Fraction
+
+CALENDAR='https://nfs.faireconomy.media/ff_calendar_thisweek.json'
+BLS='https://www.bls.gov'
+FED='https://www.federalreserve.gov'
+TITLES={'cpi':'CPI','empsit':'非農就業與失業率','pce':'PCE','fed':'FOMC'}
+
+def fetch_public(url):
+    req=urllib.request.Request(url,headers={'User-Agent':'WeeklyMacroReport/2.6 (+https://soga52-rgb.github.io/weekly-macro-video/v25/)'})
+    with urllib.request.urlopen(req,timeout=12) as res:
+        return res.read(3000000).decode('utf-8','replace')
+
+def publication_links(kind,a,b):
+    if kind=='pce':
+        months=set()
+        for i in range((b-a).days+1):
+            d=a+timedelta(days=i)
+            m=d.replace(day=1)
+            for _ in range(3):
+                m=(m-timedelta(days=1)).replace(day=1)
+                months.add(f'https://www.bea.gov/news/{d.year}/personal-income-and-outlays-{m.strftime("%B").lower()}-{m.year}')
+        return sorted(months)
+    if kind=='fed':
+        page=fetch_public(FED+'/monetarypolicy/fomccalendars.htm')
+        dates=set(re.findall(r'/newsevents/pressreleases/monetary(\d{8})a\.htm',page))
+        if not dates:raise ValueError('Missing Fed calendar')
+        return [FED+'/newsevents/pressreleases/monetary'+n+'a.htm' for n in dates if a<=datetime.strptime(n,'%Y%m%d').date()<=b]
+    current=BLS+'/news.release/'+kind+'.nr0.htm'
+    try:
+        page=fetch_public(BLS+'/bls/news-release/'+kind+'.htm')
+    except Exception:
+        page=''
+    dates=set(re.findall(r'/news\.release/archives/'+kind+r'_(\d{8})\.htm',page))
+    if not dates:return [current,None]
+    urls=[BLS+'/news.release/archives/'+kind+'_'+n+'.htm' for n in dates if a<=datetime.strptime(n,'%m%d%Y').date()<=b]
+    return urls+[current]
+
+def extract_release(kind,page):
+    text=' '.join(unescape(re.sub(r'<[^>]+>',' ',page)).split()).replace('−','-')
+    if kind=='fed':
+        marker=re.search(r'([A-Z][a-z]+ \d{1,2}, 20\d\d).{0,140}?For release at (\d+:\d+) ([ap])\.m\.',text,re.I)
+    else:
+        marker=re.search(r'(\d+:\d+) ([ap])\.m\..{0,50}?([A-Z][a-z]+ \d{1,2}, 20\d\d)',text,re.I)
+    if not marker:raise ValueError('Missing release date')
+    day,clock,part=marker.group(1,2,3) if kind=='fed' else marker.group(3,1,2)
+    stamp=datetime.strptime(day+' '+clock+part+'m','%B %d, %Y %I:%M%p').replace(tzinfo=ZoneInfo('America/New_York'))
+    body=text[marker.end():marker.end()+5500]
+    rows=[]
+    def percent(label,key,pattern,area=body):
+        m=re.search(pattern+r'\s+(-?\d+(?:\.\d+)?) percent',area,re.I)
+        if m:
+            n=float(m.group(1))
+            if kind!='empsit' and re.search(r'\b(fell|decreased|declined|down|dropped)\b',m.group(0),re.I):n=-abs(n)
+            rows.append((label,key,n))
+    if kind=='cpi':
+        percent('整體 CPI 年增率','CPI y/y',r'over the last 12 months, the all items index \w+')
+        percent('核心 CPI 年增率','Core CPI y/y',r'all items less food and energy index (?:rose|increased|fell|declined)(?= [\d.]+ percent (?:over the (?:last )?(?:year|12 months)|for the 12 months))')
+        percent('整體 CPI 月增率','CPI m/m',r'\(CPI-U\) (?:increased|rose|fell|declined|decreased)')
+        percent('核心 CPI 月增率','Core CPI m/m',r'index for all items less food and energy (?:rose|increased|fell|declined)(?= [\d.]+ percent in )')
+    elif kind=='pce':
+        for phrase,label,key in [('same month one year ago','年增率','y/y'),('preceding month','月增率','m/m')]:
+            section=re.search('from the '+phrase+r',? (.{0,300})',body,re.I)
+            if section:
+                percent('整體 PCE '+label,'PCE Price Index '+key,r'^the PCE price index (?:for \w+ )?\w+',section[1])
+                percent('核心 PCE '+label,'Core PCE Price Index '+key,r'Excluding food and energy, the PCE price index \w+',section[1])
+    elif kind=='empsit':
+        m=re.search(r'total nonfarm payroll employment (.{0,105}?)([+-]?\d{1,3}(?:,\d{3})+)\b',body,re.I)
+        if m:
+            n=int(m[2].replace(',',''))
+            if re.search('declined|fell|decreased|down|dropped',m[1],re.I):n=-abs(n)
+            rows.append(('非農就業月增減人數','Non-Farm Employment Change',n))
+        percent('失業率','Unemployment Rate',r'unemployment rate [^.,]{0,65}?(?:at|to|was|of)')
+    else:
+        rate=r'(\d+(?:\.\d+|-\d+/\d+|/\d+)?)'
+        m=re.search(r'(raise|lower|maintain|keep|reduce) the target range for the federal funds rate.{0,55}? (?:to|at) '+rate+' to '+rate+' percent',body,re.I)
+        if m:
+            low,high=[sum(float(Fraction(x)) for x in n.split('-')) for n in m.group(2,3)]
+            action={'raise':'升息','lower':'降息','reduce':'降息','maintain':'維持','keep':'維持'}[m[1].lower()]
+            rows.append((action+' · 政策利率區間','Federal Funds Rate',(low,high)))
+    return stamp,rows
+
+
+def release_card(kind,stamp,rows,url,forecasts,series):
+    day=stamp.date().isoformat()
+    tw=stamp.astimezone(ZoneInfo('Asia/Taipei')).strftime('%m/%d %H:%M')
+    items=[]
+    surprises=[]
+    source={'fed':'Fed','pce':'BEA'}.get(kind,'BLS')
+    links=[[source+' 官方公告',url]]
+    for label,key,n in rows:
+        jobs=key=='Non-Farm Employment Change'
+        actual=n[1] if isinstance(n,tuple) else n
+        value=f'{n[0]:g}%–{n[1]:g}%' if isinstance(n,tuple) else f'{n:+,} 人' if jobs else f'{n:.1f}%'
+        forecast=forecasts.get((day,key),'')
+        comparison='未核實市場預期'
+        if re.fullmatch(r'[-+]?\d+(?:\.\d+)?[KM]' if jobs else r'\d+(?:\.\d+)?%',forecast):
+            expected=float(forecast[:-1])*{'K':1000,'M':1000000,'%':1}[forecast[-1]]
+            diff=round(actual-expected,5)
+            comparison=('上限' if kind=='fed' else '')+'預期 '+(f'{expected:,.0f} 人' if jobs else forecast)
+            comparison+=' · '+('高於預期' if diff>0 else '低於預期' if diff<0 else '符合預期')
+            if diff:surprises.append((label,diff*(-1 if key=='Unemployment Rate' else 1)))
+            if len(links)==1:links.append(['Forex Factory 當週預期',CALENDAR])
+        items.append([label,value,comparison])
+    note={'pce':'核心 PCE 排除食品與能源。需區分短期能源波動與較持久的價格壓力。',
+          'cpi':'對照整體與核心 CPI，分辨價格壓力是否延伸至食品和能源以外。',
+          'empsit':'非農與失業率來自不同調查。新增職位與失業率若同升，還需核對勞動參與率。',
+          'fed':'政策利率區間反映本次決議。長債也受未來政策路徑、通膨與期限溢酬影響。'}[kind]
+    if not rows:
+        reaction='已找到官方公告，數值尚待核對。請查看原文。'
+    elif surprises:
+        signs={v>0 for _,v in surprises}
+        reaction='、'.join(k for k,_ in surprises)
+        if len(signs)>1:reaction+='的意外方向不一致，無法據此判斷政策方向。'
+        else:
+            pressure='偏緊' if True in signs else '偏寬鬆'
+            reaction+='與預期有落差，可能使市場對利率路徑的判斷'+pressure+'。'
+    else:
+        reaction='已核對的項目符合預期，仍須留意細項與修正。' if len(links)>1 else '缺少可比預期，無法判斷數據是否出乎市場意料。'
+    for asset in series:
+        if asset['asset_key']=='DXY':
+            p=asset['points']
+            for i in range(1,len(p)):
+                if p[i]['date']==day:
+                    reaction+=f"當日美元指數 {(p[i]['value']/p[i-1]['value']-1)*100:+.2f}%。"
+    return dict(day=day,published_at=stamp.astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%d %H:%M:%S UTC'),kind=TITLES[kind],time=tw+' 台灣時間公布',items=items,note=note,reaction=reaction,sources=links)
+
+def track_releases(a,b,series):
+    forecasts={}
+    try:
+        for item in json.loads(fetch_public(CALENDAR)):
+            if item.get('country')=='USD' and item.get('forecast'):
+                dt=datetime.fromisoformat(item['date']).astimezone(ZoneInfo('America/New_York'))
+                forecasts[dt.date().isoformat(),item['title']]=item['forecast']
+    except Exception as exc:
+        print('Forecast calendar unavailable',type(exc).__name__)
+    def collect(kind):
+        found={}
+        partial=False
+        valid=0
+        try:
+            urls=publication_links(kind,a,b)
+        except Exception:
+            return [],True
+        for url in urls:
+            if not url:
+                partial=True
+                continue
+            try:
+                stamp,rows=extract_release(kind,fetch_public(url))
+                valid+=1
+                if a<=stamp.date()<=b and stamp.date() not in found:
+                    found[stamp.date()]=release_card(kind,stamp,rows,url,forecasts,series)
+                    partial|=len(rows)<(1 if kind=='fed' else 2)
+            except urllib.error.HTTPError as exc:
+                if kind!='pce' or exc.code!=404:partial=True
+            except Exception as exc:
+                print('Unable to verify release',kind,type(exc).__name__)
+                partial=True
+        return list(found.values()),partial or (kind=='pce' and not valid)
+    cards=[]
+    failed=[]
+    with ThreadPoolExecutor(4) as pool:
+        for kind,(rows,partial) in zip(TITLES,pool.map(collect,TITLES)):
+            cards.extend(rows)
+            if partial:failed.append(TITLES[kind])
+    cards.sort(key=lambda row:row['day'],reverse=True)
+    warning='以下公告可能缺漏，請另行核對　'+'、'.join(failed) if failed else ''
+    return cards,warning
+
 if __name__=='__main__':
     from PIL import Image
     a,b=period()
@@ -258,12 +431,17 @@ if __name__=='__main__':
         for move in event['moves']:
             if move.get('reason') and not any(n['url']==move['sources'][0]['url'] for n in news):
                 news.insert(0,move['sources'][0])
+    releases,warning=track_releases(a,b,series)
+    for card in releases:
+        source,url=card['sources'][0]
+        title=card['kind']+'　'+'；'.join(' '.join(item) for item in card['items'])
+        news.insert(0,dict(title=title,source=source,url=url,published_at=card['published_at']))
     context.write_text(dump(dict(top_news=news)))
     (tmp/'weekly_news_context.md').unlink(missing_ok=True)
     run('macro_v35_diagnosis')
     run('01_generate_weekly_forest_summary')
     result=json.loads(read(tmp/'weekly_forest_summary.json'))
-    report=dict(start=str(a),end=str(b),days=days,series=series,news=news,summary=result['forest_summary'],variables=result['macro_variables'],diagnosis=result['weekly_v35_diagnosis'])
+    report=dict(start=str(a),end=str(b),days=days,series=series,news=news,releases=releases,releaseWarning=warning,summary=result['forest_summary'],variables=result['macro_variables'],diagnosis=result['weekly_v35_diagnosis'])
     (out/'report.json').write_text(dump(dict(report,events=events,chart_history=chart_history(a,series))))
     brief=dump({k:v for k,v in report.items() if k not in ['news','days']})
     media(out,brief)
