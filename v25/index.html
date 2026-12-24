@@ -151,6 +151,10 @@ async function load(){
  <div class="legend">${prev.length?'<span>前期參考 '+date(prev[0].date)+'–'+date(prev.at(-1).date)+'（'+prev.length+' 日）</span>':''}<span>漲跌計算 ${date(r.start)}–${date(r.end)}（${r.days.length} 日）</span></div>
  <div class="cards market-cards">${r.series.map(a=>card(a,history[a.asset_key]||[])).join('')}</div>
  <p class="note">灰線僅供參考，增減額與漲跌幅只計彩線區間。點選線上的圓點可查逐日數值。紅升綠降，美元兌亞幣報價下跌代表亞幣升值。1 bp 為 0.01 個百分點。</p></section>
+ ${r.release?`<section class="panel"><div class="eyebrow">重要數據 · ${esc(r.release.time)}</div><h2>${esc(r.release.title)}</h2>
+ <div class="trace moves">${r.release.items.map(([label,value,comparison])=>'<div class="move"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong>'+esc(comparison)+'</div>').join('')}</div>
+ <p>${esc(r.release.note)}</p><p>${esc(r.release.reaction)}</p>
+ <div class="note">${r.release.sources.filter(([,url])=>/^https:\/\//.test(url)).map(([label,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>').join('　')}</div></section>`:''}
  ${tracePanel(r.events)}
  ${r.eventSupplement?'<p class="note">本期語音與圖解製作於事件追蹤補充前，保留當時的市場解讀。</p>':''}
  <section class="panel"><div class="audio-row"><div><div class="eyebrow">02 · AI PRESENTER</div><h2 style="margin:0">本期語音導讀</h2></div><audio controls preload="metadata" src="${range}/guide.mp3"></audio></div><details id="script"><summary>閱讀導讀逐字稿</summary><p></p></details></section>
