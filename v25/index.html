@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>全球總經觀測站｜週趨勢分析 V2.5</title>
+<title>全球總經觀測站｜週趨勢分析 V2.6</title>
 <style>
 :root{color-scheme:light;--ink:#1b2734;--muted:#657078;--line:#dce5e1;--paper:#fffdf7;--red:#b34b43;--green:#28775a;--bg:#f5f7f6}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:17px;line-height:1.65}
@@ -62,8 +62,10 @@ a{color:#286753;text-underline-offset:3px;overflow-wrap:anywhere}.pill,select{bo
 .legend span:before{content:"";display:inline-block;width:25px;border-top:3px solid #93a2ae;vertical-align:middle;margin-right:7px}
 .legend span:last-child:before{border:0;height:3px;background:linear-gradient(90deg,var(--red) 50%,var(--green) 50%)}
 @media(max-width:700px){.market-cards{grid-template-columns:1fr;gap:12px}.market-cards .metric{padding:14px}.market-cards .metric strong{font-size:29px}.market-cards .metric>span:first-child{font-size:15px}.market-cards .trend{font-size:14px}}
+
+.traces{display:grid;gap:14px;margin-top:16px}.trace{padding:18px;background:#f4f8f6;border-radius:18px;min-width:0}.trace h3{margin:0 0 10px;color:#225344}.moves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}.move{padding:16px;background:white;border-radius:13px;overflow-wrap:anywhere}.move p{margin:9px 0;line-height:1.7}.move strong{display:block;font-size:19px}.move a{font-size:14px}.move small{display:block;color:#50675e;line-height:1.65}.move .gain{color:#ab3a30}.move .loss{color:#166652}.move span{display:inline-block;margin-right:12px}.trace details{margin-top:0}.trace summary{cursor:pointer}.trace summary h3{display:inline}.trace[open] summary{margin-bottom:12px}
 </style>
-<body class="refined"><main class="shell"><header class="top"><div><div class="eyebrow">WEEKLY MACRO DASHBOARD · V2.5 測試版</div><h1>全球總經觀測站</h1></div>
+<body class="refined"><main class="shell"><header class="top"><div><div class="eyebrow">WEEKLY MACRO DASHBOARD · V2.6 測試版</div><h1>全球總經觀測站</h1></div>
 <nav class="version-links"><a class="pill" href="https://soga52-rgb.github.io/macro-dashboard-github-pages/v2/?ai=v2.3">每日觀測</a><span class="pill current">週趨勢分析</span><a class="pill" href="../app.html">舊版週報</a></nav></header>
 <div id="report" aria-live="off">正在讀取期間報告…</div></main>
 <script>
@@ -115,6 +117,21 @@ function card(a,history){
 async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();return r.json()}
 const list=a=>'<ul class="list">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'
 const date=x=>x.slice(5).replace('-','/')
+function tracePanel(events){
+ if(!Array.isArray(events))return ''
+ const names={Gold:'黃金',US10Y:'十年債',USDJPY:'美元／日圓',USDTWD:'美元／台幣',USDKRW:'美元／韓元',DXY:'美元指數'}
+ function move(m){
+  const links=m.sources.filter(n=>/^https:\/\//.test(n.url))
+  const changes=Object.entries(m.change).map(([k,v])=>'<span class="'+(v>0?'gain':'loss')+'">'+esc(names[k]||k)+' '+(v>0?'+':'')+v.toFixed(2)+(k==='US10Y'?' bp':'%')+'</span>').join('')
+  const supported=m.reason&&links.length
+  return '<article class="move"><small>'+date(m.day)+' · 較前一交易日</small><strong>'+changes+'</strong><p>'+esc(supported?m.reason:'原因待確認，目前沒有足夠證據解釋這次波動。')+'</p>'+
+   (m.watch?'<small>接著看　'+esc(m.watch)+'</small>':'')+
+   links.slice(0,supported?1:2).map(n=>'<a href="'+esc(n.url)+'" target="_blank" rel="noopener noreferrer">'+esc((supported?'':'相關快訊 · ')+n.source+' ｜ '+n.title)+' ↗</a>').join('<br>')+'</article>'
+ }
+ return '<section class="panel"><div class="eyebrow">MARKET EVENTS</div><h2>哪些行情值得追查？</h2>'+
+ (events.length?'<div class="traces">'+events.map((e,i)=>'<details class="trace" '+(i?'':'open')+'><summary><h3>'+esc(e.name)+'　'+esc(e.headline||e.moves.map(m=>date(m.day)).join('、'))+'</h3></summary><div class="moves">'+e.moves.map(move).join('')+'</div></details>').join('')+'</div>':'<p>區間內沒有單日變動達到篩選門檻。</p>')+
+ '<details><summary>如何挑選事件？</summary><p class="note">只比較區間內相鄰交易日。原油 3%、黃金 1%、美元指數 0.5%、亞洲匯率 0.7%、美國十年債殖利率 5 bp。依變動幅度相對門檻的倍數，取前三組，每組最多兩天。美元兌亞幣下跌代表亞幣升值。新聞以 UTC 同日比對，報導提供可能解釋，無法單憑日期判定因果。報價採每日觀測站，可能與新聞結算價不同。</p></details></section>'
+}
 async function load(){
  const key=new URLSearchParams(location.search).get('period')
  const meta=key?null:await json('latest.json')
@@ -134,6 +151,8 @@ async function load(){
  <div class="legend">${prev.length?'<span>前期參考 '+date(prev[0].date)+'–'+date(prev.at(-1).date)+'（'+prev.length+' 日）</span>':''}<span>漲跌計算 ${date(r.start)}–${date(r.end)}（${r.days.length} 日）</span></div>
  <div class="cards market-cards">${r.series.map(a=>card(a,history[a.asset_key]||[])).join('')}</div>
  <p class="note">灰線僅供參考，增減額與漲跌幅只計彩線區間。點選線上的圓點可查逐日數值。紅升綠降，美元兌亞幣報價下跌代表亞幣升值。1 bp 為 0.01 個百分點。</p></section>
+ ${tracePanel(r.events)}
+ ${r.eventSupplement?'<p class="note">本期語音與圖解製作於事件追蹤補充前，保留當時的市場解讀。</p>':''}
  <section class="panel"><div class="audio-row"><div><div class="eyebrow">02 · AI PRESENTER</div><h2 style="margin:0">本期語音導讀</h2></div><audio controls preload="metadata" src="${range}/guide.mp3"></audio></div><details id="script"><summary>閱讀導讀逐字稿</summary><p></p></details></section>
  <section class="panel"><div class="eyebrow">03 · VISUAL MARKET NOTE</div><h2>本期市場傳導圖解</h2><a href="${range}/map.png" target="_blank" rel="noopener"><img class="generated-visual" src="${range}/map.png" alt="本期市場傳導圖解，點選放大"></a><p class="note">圖解由 AI 生成，部分匯率為概數。精確報價請以第一區為準。</p></section>
  <section class="panel"><div class="eyebrow">04 · MACRO PRICING LOGIC</div><h2>市場主線如何演變？</h2>
